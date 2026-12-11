@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
+import { REVISIONS, skillDigest } from "../skill-placement.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MATT = process.argv[2] && !process.argv[2].startsWith("--") ? resolvePath(process.argv[2]) : undefined;
@@ -94,7 +95,18 @@ if (problems.length > 0) process.exit(1);
 
 // Why the last commit that changed the copied files: other mattpocock/skills commits change nothing here and must not cut a release.
 const paths = [...chosen.map((name) => index.get(name)), "LICENSE"];
-const revision = execFileSync("git", ["-C", MATT, "log", "-1", "--format=%H", "HEAD", "--", ...paths], { encoding: "utf8" }).trim();
+const lastChange = (paths, format = "%H") => execFileSync("git", ["-C", MATT, "log", "-1", `--format=${format}`, "HEAD", "--", ...paths], { encoding: "utf8" }).trim();
+const revision = lastChange(paths);
+// Why per skill: a plugin that shares a skill with grill-me compares these to decide whose copy an agent gets.
+const revisions = {};
+for (const name of chosen) {
+  const [commit, date] = lastChange([index.get(name)], "%H %cI").split(" ");
+  const prefix = `skills/${name}/`;
+  const own = [...files].filter(([path]) => path.startsWith(prefix)).map(([path, bytes]) => [path.slice(prefix.length), bytes]);
+  revisions[name] = { repository: "mattpocock/skills", commit, date: new Date(date).toISOString(), sha256: skillDigest(own) };
+}
+files.set(REVISIONS, Buffer.from(`${JSON.stringify(revisions, null, 2)}
+`));
 files.set(ADAPTER, Buffer.from(adapter));
 files.set("LICENSE.mattpocock-skills", readFileSync(join(MATT, "LICENSE")));
 files.set("VERSION", Buffer.from(`grill-me ${revision.slice(0, 7)}\nmattpocock/skills ${revision}\n`));
