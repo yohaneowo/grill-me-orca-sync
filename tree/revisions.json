@@ -1,0 +1,26 @@
+{
+  "grill-me": {
+    "repository": "mattpocock/skills",
+    "commit": "fcf0071560d32913c9d4f820e0d7ca467c881619",
+    "date": "2026-08-15T20:46:38.000Z",
+    "sha256": "cc33ff5b40c6a1de02e12d2a7b2996333fac81868adf820aef9b49f7ad8d39ce"
+  },
+  "grilling": {
+    "repository": "mattpocock/skills",
+    "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
+    "date": "2026-12-09T09:28:51.000Z",
+    "sha256": "c26d2d30a6259e50ec29f15ad760b1dca245ed2df1154f5ba69f3c6a1a8fd17f"
+  },
+  "grill-with-docs": {
+    "repository": "mattpocock/skills",
+    "commit": "447ca70872026d5b79d6073a546dac082117fed7",
+    "date": "2026-08-15T20:48:40.000Z",
+    "sha256": "15d31e9cdda23a1b0fbecae8e173719fe34ad84f99c17518e60c25fb1aad6445"
+  },
+  "domain-modeling": {
+    "repository": "mattpocock/skills",
+    "commit": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
+    "date": "2026-12-10T09:15:58.000Z",
+    "sha256": "c553b1b2fba9ccb0da6e220560be27fa3bce2eb8a37931da4ead9e2fa1e1704f"
+  }
+}

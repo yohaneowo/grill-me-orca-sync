@@ -1,0 +1,43 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "grill-me-orca-sync",
+  "name": "grill-me for Orca (Upstream Sync)",
+  "version": "0.1.0",
+  "description": "Independently maintained community build of Matt Pocock's grill-me, grilling, grill-with-docs and domain-modeling skills, with validated upstream updates. Installs skills for Claude Code, Codex, Antigravity, Cursor, and Grok.",
+  "author": {
+    "name": "yohaneowo",
+    "url": "https://github.com/yohaneowo"
+  },
+  "repository": "https://github.com/yohaneowo/grill-me-orca-sync",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "grill-me-sync.install",
+        "title": "grill-me Sync: Install or update skills for my agents"
+      },
+      {
+        "id": "grill-me-sync.status",
+        "title": "grill-me Sync: Show where skills are installed"
+      },
+      {
+        "id": "grill-me-sync.uninstall",
+        "title": "grill-me Sync: Remove skills from my agents"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "grill-me-sync-version",
+        "text": "grill-me Sync",
+        "icon": "package",
+        "command": "grill-me-sync.status"
+      }
+    ]
+  }
+}

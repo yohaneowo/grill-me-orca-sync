@@ -1,0 +1,112 @@
+name: Sync upstream mattpocock/skills
+
+on:
+  schedule:
+    - cron: '37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grill-me-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'yohaneowo/grill-me-orca-sync' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+
+      - name: Rebuild the bundle from the latest upstream revision
+        id: revisions
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./orca-plugin.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          matt_path="$RUNNER_TEMP/mattpocock-skills"
+          # Full history without file contents: build-tree.mjs records the last commit that changed the copied skills.
+          git -c core.autocrlf=false clone --quiet --filter=blob:none --sparse https://github.com/mattpocock/skills.git "$matt_path"
+          git -C "$matt_path" -c core.autocrlf=false sparse-checkout set skills
+          node scripts/build-tree.mjs "$matt_path"
+          node scripts/build-tree.mjs "$matt_path" --check
+          git diff --check
+          matt=$(awk '$1 == "mattpocock/skills" { print $2 }' tree/VERSION)
+          [[ "$matt" =~ ^[0-9a-f]{40}$ ]]
+          # Why against the tag: a tree change merged to main since the last release also needs one.
+          if git show-ref --verify --quiet "refs/tags/v$version" && git diff --quiet "v$version" -- tree; then
+            echo "mattpocock/skills is already current at $matt (plugin v$version)."
+            exit 0
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
+      - name: Set the release version
+        id: version
+        if: steps.revisions.outputs.release == 'true'
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./orca-plugin.json').version")
+          if git show-ref --verify --quiet "refs/tags/v$version"; then
+            version=$(node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const path = 'orca-plugin.json';
+          const manifest = JSON.parse(readFileSync(path, 'utf8'));
+          const [major, minor, patch] = manifest.version.split('.').map(Number);
+          manifest.version = [major, minor, patch + 1].join('.');
+          writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
+          process.stdout.write(manifest.version);
+          JS
+            )
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Validate the Orca plugin and test installation
+        if: steps.revisions.outputs.release == 'true'
+        env:
+          ORCA_VERSION: '1.4.272'
+          ORCA_ARCHIVE_SHA256: '7d6186b5ece0bf7cd3466e967f7f0b59ac54ccde5060d157b66218a468daf7df'
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/orca-server.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/stablyai/orca/releases/download/v$ORCA_VERSION/orca-server-linux-x64.tar.gz" \
+            --output "$archive"
+          echo "$ORCA_ARCHIVE_SHA256  $archive" | sha256sum --check
+          dist="orca-server-$ORCA_VERSION-linux-x64"
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/$dist/bin/orca-ide" plugin validate . --json
+          node --test scripts/*.test.mjs
+          test_home=$(mktemp -d)
+          mkdir -p "$test_home/.claude" "$test_home/.codex"
+          node scripts/place.mjs install --home "$test_home"
+          node scripts/doctor.mjs --home "$test_home"
+          for skill in grill-me grilling grill-with-docs domain-modeling; do
+            test -s "$test_home/.claude/skills/$skill/SKILL.md"
+            test -s "$test_home/.agents/skills/$skill/SKILL.md"
+          done
+          test -s "$test_home/.agents/skills/grill-me/agents/openai.yaml"
+          cmp tree/VERSION "$test_home/.grill-me-orca-sync/VERSION"
+
+      - name: Publish the validated tag
+        if: steps.revisions.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          upstream="mattpocock/skills $(awk '$1 == "mattpocock/skills" { print substr($2, 1, 7) }' tree/VERSION)"
+          git add -- tree orca-plugin.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Sync $upstream"
+          fi
+          git tag "$TAG"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
+          echo "Published $TAG with $upstream." >> "$GITHUB_STEP_SUMMARY"
