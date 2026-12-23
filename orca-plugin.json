@@ -3,7 +3,7 @@
   "execution": "trusted-worker",
   "id": "grill-me-orca-sync",
   "name": "grill-me for Orca (Upstream Sync)",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Independently maintained community build of Matt Pocock's grill-me, grilling, grill-with-docs and domain-modeling skills, with validated upstream updates. Installs skills for Claude Code, Codex, Antigravity, Cursor, and Grok.",
   "author": {
     "name": "yohaneowo",
